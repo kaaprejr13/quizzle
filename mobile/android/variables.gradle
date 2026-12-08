@@ -1,7 +1,10 @@
 ext {
     minSdkVersion = 26
     compileSdkVersion = 37
-    targetSdkVersion = 37
+    // Android 17 blocks apps that target it (37) from reaching devices on the local Wi-Fi
+    // unless they request a new runtime permission. The host's game server is exactly such a
+    // device, so stay on 36 until that permission flow is added.
+    targetSdkVersion = 36
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'

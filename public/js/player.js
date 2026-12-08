@@ -5,7 +5,8 @@ import { $, $$, esc, AVATARS, REACTIONS, QTYPES, shape, icon, logo, toast, ordin
 // In a browser the page comes from the host's server and simply connects back to it.
 const APP = !!window.QUIZZLE_APP;
 const ANDROID_APP_URL = 'https://github.com/kaaprejr13/quizzle/releases/latest/download/Quizzle-Android.apk';
-const SOCKET_OPTS = { transports: ['websocket', 'polling'] };
+// tryAllTransports: if a network blocks WebSockets, fall back to plain HTTP requests
+const SOCKET_OPTS = { transports: ['websocket', 'polling'], tryAllTransports: true };
 let socket = null;
 const app = $('#app');
 
@@ -79,10 +80,16 @@ async function boot() {
   if (APP) {
     // the app needs to know which server to talk to before it can do anything
     if (!S.server) { S.view = 'pin'; return render(); }
-    if (!(await connectAndWait(S.server, 5000))) {
+    const saved = S.server;
+    const [conn, probe] = await Promise.all([connectAndWait(saved, 6000), reachable(saved, 6000)]);
+    if (!conn.ok) {
+      // the last game's address isn't answering: show why, with the address ready to retry or change
+      if (socket) { socket.removeAllListeners(); socket.disconnect(); socket = null; }
+      S.server = '';
+      S.serverInput = saved.replace(/^http:\/\//, '');
+      S.serverError = explainFailure(parseServer(saved), conn, probe);
       S.view = 'pin';
-      render();
-      return toast(`Can't reach ${S.server.replace(/^https?:\/\//, '')} right now. Tap Change to use another address.`, 'bad');
+      return render();
     }
   } else connectSocket('');
   const pin = urlPin || localStorage.getItem('qz-last') || '';
@@ -128,18 +135,34 @@ function connectSocket(url) {
   return socket;
 }
 
-/** App only: connect to a server and wait until it answers (or give up). */
-function connectAndWait(url, ms = 8000) {
+/**
+ * App only: connect to a server and wait until it answers.
+ * Keeps retrying (and falling back to HTTP) until the time is up, instead of giving up on the first error.
+ */
+function connectAndWait(url, ms = 10000) {
   const s = connectSocket(url);
   return new Promise(resolve => {
-    if (s.connected) return resolve(true);
-    const done = ok => { clearTimeout(t); s.off('connect', onOk); s.off('connect_error', onErr); resolve(ok); };
+    if (s.connected) return resolve({ ok: true });
+    let lastError = '';
+    const done = ok => { clearTimeout(t); s.off('connect', onOk); s.off('connect_error', onErr); resolve({ ok, error: lastError }); };
     const onOk = () => done(true);
-    const onErr = () => done(false);
+    const onErr = err => { lastError = (err && (err.description && err.description.message || err.message)) || 'connection error'; };
     const t = setTimeout(() => done(false), ms);
     s.on('connect', onOk);
     s.on('connect_error', onErr);
   });
+}
+
+/** Can this phone reach the address at all? (ignores CORS: any HTTP answer counts) */
+async function reachable(origin, ms = 6000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try {
+    await fetch(origin + '/socket.io/?EIO=4&transport=polling&probe=' + Date.now(), { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, timeout: e.name === 'AbortError' };
+  } finally { clearTimeout(t); }
 }
 
 function bindSocket(s) {
@@ -203,21 +226,56 @@ function parseServer(input) {
 
 async function useServer(input) {
   const parsed = parseServer(input);
-  if (!parsed) { toast("That doesn't look like a game address", 'bad'); return false; }
-  const ok = await connectAndWait(parsed.origin);
-  if (!ok) {
-    if (socket) socket.disconnect();
-    toast(`Couldn't reach ${parsed.origin.replace(/^https?:\/\//, '')}. Check the address, and use the host's online link if you're not on their Wi-Fi.`, 'bad');
+  S.serverInput = String(input || '').trim();
+  if (!parsed) {
+    S.serverError = { title: "That doesn't look like a game address", tips: ['Type it exactly as the host screen shows under <b>Join at</b>, e.g. <b>192.168.1.20:3000</b>.'] };
+    render();
+    return false;
+  }
+  const [conn, probe] = await Promise.all([connectAndWait(parsed.origin), reachable(parsed.origin)]);
+  if (!conn.ok) {
+    if (socket) { socket.removeAllListeners(); socket.disconnect(); socket = null; }
+    S.server = '';
+    S.serverError = explainFailure(parsed, conn, probe);
+    S.view = 'pin';
+    render();
     return false;
   }
   S.server = parsed.origin;
   localStorage.setItem('qz-server', S.server);
+  S.serverError = null;
   if (parsed.pin) { await enterPin(parsed.pin); return true; }
   render();
   return true;
 }
 
+/** Turn a failed connection into something a player can act on. */
+function explainFailure(parsed, conn, probe) {
+  const host = parsed.origin.replace(/^https?:\/\//, '');
+  const isLan = /^http:\/\/(\d{1,3}(\.\d{1,3}){3}|[^/]+\.local)(:\d+)?$/i.test(parsed.origin);
+  const tips = [];
+  if (probe.ok) {
+    // the server answered plain HTTP but the game connection failed
+    tips.push('The host computer answered, but the game connection was blocked. Try the host\'s <b>online link</b> (https://…) instead.');
+  } else if (isLan) {
+    if (!/:\d+$/.test(host)) tips.push('The address is missing the port — it usually ends in <b>:3000</b>.');
+    tips.push('Your phone must be on the <b>same Wi-Fi</b> as the host computer — not mobile data, and not a <b>guest</b> Wi-Fi.');
+    tips.push('Quizzle must be open on the host computer, and Windows must have been allowed to let it on the network.');
+    tips.push('Somewhere else? Ask the host to click <b>Go online</b> in Settings and use that https link.');
+  } else {
+    tips.push('Check the link — online links change every time the host goes online.');
+    tips.push('Make sure the host\'s Quizzle is open and still online.');
+  }
+  return {
+    title: `Couldn't reach ${host}`,
+    detail: probe.ok ? (conn.error || '') : probe.timeout ? 'No answer (timed out).' : 'The address could not be reached from this phone.',
+    tips
+  };
+}
+
 function forgetServer() {
+  S.serverInput = S.server.replace(/^http:\/\//, '');
+  S.serverError = null;
   S.server = '';
   localStorage.removeItem('qz-server');
   if (socket) { socket.removeAllListeners(); socket.disconnect(); socket = null; }
@@ -376,10 +434,12 @@ function renderServer() {
       ${logo('2.4rem')}
       <form class="join-card" id="serverForm" autocomplete="off">
         <h2>Join a game</h2>
-        <p class="muted small" style="margin:0">Scan the QR code on the host's screen, or type the address shown under <b>Join at</b>.</p>
+        ${S.serverError ? `<div class="conn-error" role="alert"><b>${esc(S.serverError.title)}</b>${S.serverError.detail ? `<small>${esc(S.serverError.detail)}</small>` : ''}
+          <ul>${S.serverError.tips.map(t => `<li>${t}</li>`).join('')}</ul></div>`
+          : '<p class="muted small" style="margin:0">Scan the QR code on the host\'s screen, or type the address shown under <b>Join at</b>.</p>'}
         <button type="button" class="btn btn-primary btn-lg btn-block" data-scan>📷 Scan QR code</button>
         <div class="or"><span>or type it</span></div>
-        <input class="input" id="server" placeholder="192.168.1.20:3000" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Game address" style="font-size:1.1rem">
+        <input class="input" id="server" placeholder="192.168.1.20:3000" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Game address" style="font-size:1.1rem" value="${esc(S.serverInput || '')}">
         <button class="btn btn-ghost btn-lg btn-block" type="submit">Connect</button>
       </form>
       <p class="footer-note">On the host's Wi-Fi use the number address. Somewhere else? Use the host's online link (https://…).</p>

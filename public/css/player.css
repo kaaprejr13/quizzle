@@ -133,6 +133,10 @@ body.player { min-height: 100dvh; display: flex; flex-direction: column; backgro
 .server-row { display: flex; align-items: center; gap: .5rem; background: #eef0fa; border-radius: 12px; padding: .2rem .2rem .2rem .8rem; font-weight: 700; font-size: .9rem; color: #161a3a; text-align: left; }
 .server-row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .server-row .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); flex: none; }
+.conn-error { background: #fff1f3; border: 2px solid #ffc2cc; color: #5c0d1c; border-radius: 14px; padding: .8rem .9rem; text-align: left; display: grid; gap: .3rem; font-size: .9rem; }
+.conn-error b:first-child { font-size: 1rem; }
+.conn-error small { color: #8a2a3c; }
+.conn-error ul { margin: .2rem 0 0; padding-left: 1.1rem; display: grid; gap: .3rem; }
 .or { display: flex; align-items: center; gap: .6rem; color: #8a90b8; font-size: .85rem; font-weight: 700; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: #d6d9ea; }
 .scanner { position: fixed; inset: 0; z-index: 900; background: #000; display: grid; place-items: center; align-content: end; padding: 24px; padding-bottom: max(24px, env(safe-area-inset-bottom)); gap: 14px; }
