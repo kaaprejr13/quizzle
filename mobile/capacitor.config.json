@@ -1,0 +1,19 @@
+{
+  "appId": "app.quizzle.player",
+  "appName": "Quizzle",
+  "webDir": "www",
+  "backgroundColor": "#0d1130",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK"
+    }
+  }
+}

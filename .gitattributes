@@ -1,0 +1,6 @@
+* text=auto
+# shell scripts run on Linux/Mac build machines need Unix line endings
+mobile/android/gradlew text eol=lf
+*.sh text eol=lf
+*.png binary
+*.jar binary

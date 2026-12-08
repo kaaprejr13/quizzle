@@ -1,0 +1,79 @@
+{
+  "name": "quizzle",
+  "productName": "Quizzle",
+  "version": "1.0.0",
+  "description": "Quizzle - live quiz party game for friends. Host on desktop, play on phones.",
+  "main": "desktop/main.js",
+  "author": "Quizzle",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "server": "node server/index.js",
+    "dist": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.quizzle.desktop",
+    "productName": "Quizzle",
+    "files": [
+      "desktop/main.js",
+      "server/**",
+      "public/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "icon": "public/icons/icon-512.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "artifactName": "Quizzle-Windows-Setup.${ext}",
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Quizzle"
+    },
+    "portable": {
+      "artifactName": "Quizzle-Windows-Portable.${ext}"
+    },
+    "mac": {
+      "icon": "public/icons/icon-512.png",
+      "category": "public.app-category.games",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Quizzle-Mac.${ext}"
+    },
+    "linux": {
+      "icon": "public/icons/icon-512.png",
+      "category": "Game",
+      "target": [
+        "AppImage"
+      ],
+      "artifactName": "Quizzle-Linux.${ext}"
+    }
+  }
+}

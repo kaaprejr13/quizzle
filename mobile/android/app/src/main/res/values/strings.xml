@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Quizzle</string>
+    <string name="title_activity_main">Quizzle</string>
+    <string name="package_name">app.quizzle.player</string>
+    <string name="custom_url_scheme">app.quizzle.player</string>
+</resources>
