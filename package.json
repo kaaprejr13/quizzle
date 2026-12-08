@@ -10,7 +10,6 @@
     "start": "electron .",
     "server": "node server/index.js",
     "dist": "electron-builder --win",
-    "dist:mac": "electron-builder --mac",
     "dist:linux": "electron-builder --linux"
   },
   "dependencies": {
@@ -51,21 +50,6 @@
     },
     "portable": {
       "artifactName": "Quizzle-Windows-Portable.${ext}"
-    },
-    "mac": {
-      "icon": "public/icons/icon-512.png",
-      "category": "public.app-category.games",
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "universal"
-          ]
-        }
-      ],
-      "identity": "-",
-      "hardenedRuntime": false,
-      "artifactName": "Quizzle-Mac.${ext}"
     },
     "linux": {
       "icon": "public/icons/icon-512.png",

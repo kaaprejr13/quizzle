@@ -9,7 +9,6 @@ A live quiz party game for you and your friends. The host runs Quizzle on a comp
 | | |
 |---|---|
 | 🪟 **Windows** | [Installer](https://github.com/kaaprejr13/quizzle/releases/latest/download/Quizzle-Windows-Setup.exe) · [Portable (no install)](https://github.com/kaaprejr13/quizzle/releases/latest/download/Quizzle-Windows-Portable.exe) |
-| 🍎 **Mac** | [Quizzle-Mac.dmg](https://github.com/kaaprejr13/quizzle/releases/latest/download/Quizzle-Mac.dmg) |
 | 🐧 **Linux** | [Quizzle-Linux.AppImage](https://github.com/kaaprejr13/quizzle/releases/latest/download/Quizzle-Linux.AppImage) |
 
 **Playing** — on your phone:
@@ -24,7 +23,6 @@ All files are on the [Releases page](https://github.com/kaaprejr13/quizzle/relea
 ### First launch
 
 - **Windows:** if "Windows protected your PC" appears, click *More info → Run anyway* (the app isn't code-signed). When Windows asks about network access, allow **Private networks**, or phones won't be able to connect.
-- **Mac:** open the .dmg, drag Quizzle to Applications, then right-click Quizzle → *Open*. If macOS refuses, go to *System Settings → Privacy & Security → Open Anyway*.
 - **Android:** allow installing apps from your browser when asked. Open the app, then scan the QR code on the host's screen (or type the address shown under *Join at*). To update later, uninstall the old version first.
 
 ## How friends join
@@ -90,7 +88,7 @@ Notes: the link is new each time Quizzle goes online, so copy it after every res
 
 ## Making a new release
 
-Pushing a version tag builds every download on GitHub (Windows, Mac, Linux, Android) and publishes them on the Releases page:
+Pushing a version tag builds every download on GitHub (Windows, Linux, Android) and publishes them on the Releases page:
 
 ```powershell
 git tag v1.0.1

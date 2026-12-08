@@ -5,7 +5,6 @@
 | Your computer | Download |
 |---|---|
 | Windows | **Quizzle-Windows-Setup.exe** (installs Quizzle), or **Quizzle-Windows-Portable.exe** (runs without installing) |
-| Mac | **Quizzle-Mac.dmg** |
 | Linux | **Quizzle-Linux.AppImage** |
 
 **Playing** (everyone's phone):
@@ -16,7 +15,6 @@
 ## First launch tips
 
 - **Windows:** if "Windows protected your PC" appears, click *More info → Run anyway* (the app isn't code-signed). When Windows asks about network access, allow **Private networks** so phones can connect.
-- **Mac:** open the .dmg and drag Quizzle to Applications. The first time, right-click Quizzle → *Open* → *Open*. If macOS says it's damaged or won't open, go to *System Settings → Privacy & Security* and click *Open Anyway*.
 - **Linux:** make the AppImage executable (`chmod +x Quizzle-Linux.AppImage`) and run it.
 - **Android:** your phone will ask you to allow installing apps from your browser or Files app. To update later, uninstall the old version first.
 

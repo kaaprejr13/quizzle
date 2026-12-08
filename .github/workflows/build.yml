@@ -20,9 +20,6 @@ jobs:
           - name: Windows
             os: windows-latest
             args: --win
-          - name: Mac
-            os: macos-latest
-            args: --mac
           - name: Linux
             os: ubuntu-latest
             args: --linux
@@ -36,14 +33,11 @@ jobs:
       - run: npm ci
       - name: Build the desktop app
         run: npx electron-builder ${{ matrix.args }} --publish never
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-${{ matrix.name }}
           path: |
             dist/Quizzle-*.exe
-            dist/Quizzle-*.dmg
             dist/Quizzle-*.AppImage
           if-no-files-found: error
 
