@@ -196,11 +196,16 @@ const NOUN = ['Panda', 'Otter', 'Falcon', 'Llama', 'Koala', 'Tiger', 'Narwhal', 
 function randomNickname() {
   return ADJ[Math.floor(Math.random() * ADJ.length)] + NOUN[Math.floor(Math.random() * NOUN.length)];
 }
+/** Avatars are emoji: anything with plain ASCII characters (like HTML) falls back to the fox. */
+function cleanAvatar(a) {
+  return typeof a === 'string' && /^[^\x00-\x7F]{1,16}$/.test(a) ? a : '🦊';
+}
+
 function isGeneratedName(name) {
   const m = /^([A-Z][a-z]+)([A-Z][a-z]+)$/.exec(String(name));
   return !!m && ADJ.includes(m[1]) && NOUN.includes(m[2]);
 }
 module.exports = {
   SCORED_TYPES, TEXT_TYPES, isScored, hasCorrectAnswer, shuffle, normalizeText, grade, points, streakBonus,
-  prepareQuestion, playerQuestion, revealAnswer, cleanAnswer, randomNickname, isGeneratedName
+  prepareQuestion, playerQuestion, revealAnswer, cleanAnswer, randomNickname, isGeneratedName, cleanAvatar
 };

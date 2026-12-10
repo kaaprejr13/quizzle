@@ -19,6 +19,7 @@ const DEFAULT_OPTIONS = {
 };
 
 const REACTIONS = ['👍', '😂', '😮', '🔥', '🎉', '❤️', '😱', '🤯'];
+const MAX_PLAYERS = 300;
 const VOTE_SECONDS = 30;
 
 function normalizeOptions(o = {}) {
@@ -188,7 +189,8 @@ class Game {
     const taken = [...this.players.values()].some(p => p.name.toLowerCase() === name.toLowerCase());
     if (taken) return { error: 'That nickname is taken. Try another!' };
 
-    const avatar = typeof data.avatar === 'string' && data.avatar.length <= 16 ? data.avatar : '🦊';
+    if (this.players.size >= MAX_PLAYERS) return { error: 'This game is full.' };
+    const avatar = logic.cleanAvatar(data.avatar);
     const members = this.options.mode === 'team'
       ? (Array.isArray(data.members) ? data.members : []).map(m => String(m || '').trim().slice(0, 15)).filter(Boolean).slice(0, 6)
       : [];

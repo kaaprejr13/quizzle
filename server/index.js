@@ -108,35 +108,51 @@ function newPin(len) {
 
 // ---------- HTTP ----------
 app.disable('x-powered-by');
-app.use(express.json({ limit: '60mb' }));
-app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); next(); });
+app.set('env', 'production'); // never put stack traces (with file paths) in responses
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  // don't tell other websites (e.g. hosts of quiz images) this server's address
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  // other websites may not embed Quizzle in a frame (click-jacking)
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  next();
+});
 app.get('/host', (req, res) => res.sendFile(path.join(PUBLIC, 'host.html')));
 app.use(express.static(PUBLIC, { index: 'index.html', extensions: ['html'] }));
 
 app.get('/api/info', (req, res) => {
-  res.json({
+  const host = isHostReq(req, req.headers['x-host-key']);
+  const info = {
     version: VERSION,
-    isHost: isHostReq(req, req.headers['x-host-key']),
+    isHost: host,
     needsPassword: !isLocal(req),
     hasHostPassword: !!hostPassword(),
-    lockedOut: !isLocal(req) && isLockedOut(req),
+    lockedOut: !isLocal(req) && isLockedOut(req)
+  };
+  // network details (home IP, adapter names, online link) only for the host
+  if (host) Object.assign(info, {
     port: listenPort,
     joinUrl: joinBaseUrl(),
     lan: lanAddresses(),
     tunnel: { status: tunnel.status, url: tunnel.url, error: tunnel.error },
     aiConfigured: ai.isConfigured()
   });
+  res.json(info);
 });
 
 app.get('/api/qr', async (req, res) => {
   const text = String(req.query.text || '').slice(0, 500);
   if (!text) return res.status(400).end();
-  const svg = await QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1026', light: '#ffffff' } });
-  res.type('image/svg+xml').send(svg);
+  try {
+    const svg = await QRCode.toString(text, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1026', light: '#ffffff' } });
+    res.type('image/svg+xml').send(svg);
+  } catch (_) { res.status(400).end(); }
 });
 
 const api = express.Router();
 api.use(requireHost);
+// request bodies are only read after the host check, so strangers can't send huge uploads
+api.use(express.json({ limit: '60mb' }));
 
 // quizzes
 api.get('/quizzes', (req, res) => {
@@ -339,6 +355,16 @@ function publicTunnel() { return { status: tunnel.status, url: tunnel.url, error
 
 app.use('/api', api);
 
+// Errors: a short message only. Express' default error page includes the stack trace,
+// whose file paths contain the Windows user name.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  const status = Number(err && (err.status || err.statusCode)) || 500;
+  if (status >= 500) console.error('Request error:', err && err.message);
+  if (res.headersSent) return res.end();
+  res.status(status).json({ error: status === 413 ? 'Too large' : status < 500 ? 'Bad request' : 'Something went wrong' });
+});
+
 // ---------- reports helpers ----------
 function findReport(id) {
   const r = store.get('reports', id);
@@ -404,14 +430,52 @@ function reportCsv(r) {
 }
 
 // ---------- sockets ----------
+
+// Per-address limits. Generous, because at a party everyone may share one internet address,
+// but they make guessing PINs or flooding a game with fake players impractical.
+const LIMITS = { pin: 120, join: 120 }; // per minute
+const hits = new Map();
+function overLimit(req, kind) {
+  const key = kind + '|' + clientIp(req);
+  const now = Date.now();
+  let h = hits.get(key);
+  if (!h || now - h.start > 60e3) { h = { start: now, n: 0 }; hits.set(key, h); }
+  h.n++;
+  if (hits.size > 20000) hits.clear();
+  return h.n > LIMITS[kind];
+}
+
+// Events whose first argument must be an object (anything else is replaced by {})
+const OBJECT_EVENTS = new Set(['player:join', 'player:answer', 'player:vote', 'challenge:join', 'challenge:state', 'challenge:next', 'challenge:answer', 'host:create', 'host:attach', 'host:action']);
+const isPlainObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+
 io.on('connection', socket => {
   const isHost = isHostReq(socket.request, socket.handshake.auth && socket.handshake.auth.hostKey);
   const gameOf = () => games.get(socket.data.game);
   const ack = cb => (typeof cb === 'function' ? cb : () => {});
 
+  // Safety net: a malformed message from anyone must never take the server down.
+  const rawOn = socket.on.bind(socket);
+  socket.on = (ev, fn) => rawOn(ev, (...args) => {
+    if (OBJECT_EVENTS.has(ev)) {
+      if (typeof args[0] === 'function') args.unshift({});
+      else if (!isPlainObject(args[0])) args[0] = {};
+    }
+    const cb = args.find(a => typeof a === 'function');
+    const fail = err => {
+      console.error(`Ignored bad "${ev}" message:`, err && err.message);
+      if (cb) { try { cb({ error: 'Something went wrong. Please try again.' }); } catch (_) { /* ignore */ } }
+    };
+    try {
+      const r = fn(...args);
+      if (r && typeof r.catch === 'function') r.catch(fail);
+    } catch (err) { fail(err); }
+  });
+
   socket.on('pin:check', (pin, cb) => {
     cb = ack(cb);
-    pin = String(pin || '').replace(/\D/g, '');
+    if (overLimit(socket.request, 'pin')) return cb({ error: 'Too many tries. Wait a minute and try again.' });
+    pin = String(typeof pin === 'string' || typeof pin === 'number' ? pin : '').replace(/\D/g, '');
     const g = games.get(pin);
     if (g) {
       if (g.state === 'ended') return cb({ error: 'That game has ended.' });
@@ -427,6 +491,7 @@ io.on('connection', socket => {
   // --- live game: players ---
   socket.on('player:join', (data = {}, cb) => {
     cb = ack(cb);
+    if (overLimit(socket.request, 'join')) return cb({ error: 'Too many tries. Wait a minute and try again.' });
     const g = games.get(String(data.pin || ''));
     if (!g || g.state === 'ended') return cb({ error: "We couldn't find a game with that PIN." });
     if (data.playerId && g.kicked.has(data.playerId)) return cb({ error: 'You were removed from this game.' });
@@ -458,6 +523,7 @@ io.on('connection', socket => {
   };
   socket.on('challenge:join', (data = {}, cb) => {
     cb = ack(cb);
+    if (overLimit(socket.request, 'join')) return cb({ error: 'Too many tries. Wait a minute and try again.' });
     const c = challengeOf(data);
     if (!c) return cb({ error: 'Challenge not found' });
     const r = challenges.join(c, data);
@@ -468,8 +534,8 @@ io.on('connection', socket => {
     cb = ack(cb);
     const c = challengeOf(data);
     if (!c) return cb({ error: 'Challenge not found' });
-    const p = c.players[data.playerId];
-    if (!p || p.token !== data.token) return cb({ error: 'Please join the challenge again.' });
+    const p = challenges.findPlayer(c, data.playerId, data.token);
+    if (!p) return cb({ error: 'Please join the challenge again.' });
     cb(fn(c, p));
   };
   socket.on('challenge:state', (data = {}, cb) => withChallengePlayer(data, cb, (c, p) => challenges.state(c, p)));

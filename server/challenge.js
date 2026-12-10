@@ -31,13 +31,24 @@ function isOpen(ch) {
   return !ch.closed && Date.now() < ch.deadline;
 }
 
+const MAX_PLAYERS = 1000;
+
+/** The player with this id and token, or null. Only real player entries count (not "__proto__" & co). */
+function findPlayer(ch, playerId, token) {
+  if (typeof playerId !== 'string' || typeof token !== 'string') return null;
+  if (!Object.prototype.hasOwnProperty.call(ch.players, playerId)) return null;
+  const p = ch.players[playerId];
+  return p && typeof p.token === 'string' && p.token === token ? p : null;
+}
+
 function join(ch, data) {
-  const existing = data.playerId && ch.players[data.playerId];
-  if (existing) {
-    if (existing.token !== data.token) return { error: 'Could not resume this challenge.' };
+  if (data.playerId) {
+    const existing = findPlayer(ch, data.playerId, data.token);
+    if (!existing) return { error: 'Could not resume this challenge.' };
     return { ok: true, playerId: existing.id, token: existing.token };
   }
   if (!isOpen(ch)) return { error: 'This challenge has ended.' };
+  if (Object.keys(ch.players).length >= MAX_PLAYERS) return { error: 'This challenge is full.' };
   const name = String(data.name || '').replace(/\s+/g, ' ').trim().slice(0, 15);
   if (!name) return { error: 'Please enter a nickname.' };
   if (ch.options.nicknameGenerator && !logic.isGeneratedName(name)) return { error: 'This challenge uses the nickname generator.' };
@@ -46,7 +57,7 @@ function join(ch, data) {
   const order = ch.options.randomizeQuestions ? logic.shuffle([...Array(n).keys()]) : [...Array(n).keys()];
   const p = {
     id: store.id(), token: store.id() + store.id(),
-    name, avatar: typeof data.avatar === 'string' && data.avatar.length <= 16 ? data.avatar : '🦊',
+    name, avatar: logic.cleanAvatar(data.avatar),
     order, idx: 0, score: 0, streak: 0, bestStreak: 0, correctCount: 0,
     startedAt: Date.now(), finishedAt: null, current: null, answers: {}
   };
@@ -172,4 +183,4 @@ function toReport(ch) {
   };
 }
 
-module.exports = { create, isOpen, join, state, next, answer, standings, toReport };
+module.exports = { create, isOpen, join, findPlayer, state, next, answer, standings, toReport };
