@@ -220,7 +220,7 @@ function drawPlayers(st) {
 
 function mediaHtml(q, { big = false } = {}) {
   const yt = youtubeId(q.video);
-  if (yt) return `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+  if (yt) return `<iframe referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
   if (q.image) {
     const fx = q.imageEffect === 'reveal' ? 'fx-reveal' : q.imageEffect === 'zoom' ? 'fx-zoom' : '';
     return `<div class="fx-wrap"><img class="${fx}" style="--fx-dur:${q.time}s" src="${esc(q.image)}" alt=""></div>`;

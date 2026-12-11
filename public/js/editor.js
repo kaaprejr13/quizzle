@@ -215,7 +215,7 @@ function mediaHtml(q) {
   if (q.image) {
     inner = `<img src="${esc(q.image)}" alt=""><div class="media-tools"><button class="btn btn-sm" data-m="upload">${icon('image')}Replace</button><button class="btn btn-sm btn-danger" data-m="rmimg">${icon('trash')}</button></div>`;
   } else if (yt) {
-    inner = `<iframe src="https://www.youtube-nocookie.com/embed/${yt}" allow="autoplay; encrypted-media" allowfullscreen></iframe><div class="media-tools"><button class="btn btn-sm btn-danger" data-m="rmvideo">${icon('trash')}</button></div>`;
+    inner = `<iframe referrerpolicy="strict-origin-when-cross-origin" src="https://www.youtube-nocookie.com/embed/${yt}" allow="autoplay; encrypted-media" allowfullscreen></iframe><div class="media-tools"><button class="btn btn-sm btn-danger" data-m="rmvideo">${icon('trash')}</button></div>`;
   } else {
     inner = `<div class="stack-sm" style="justify-items:center"><div style="font-size:2.2rem">🖼️</div><b>Add an image or video</b><span class="small muted">Drop, paste (Ctrl+V), or choose a file</span>
       <div class="row wrap" style="justify-content:center"><button class="btn btn-sm" data-m="upload">${icon('upload')}Upload image</button><button class="btn btn-sm btn-ghost" data-m="url">${icon('link')}Image URL</button><button class="btn btn-sm btn-ghost" data-m="video">${icon('video')}YouTube video</button></div></div>`;

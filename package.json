@@ -1,7 +1,7 @@
 {
   "name": "quizzle",
   "productName": "Quizzle",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Quizzle - live quiz party game for friends. Host on desktop, play on phones.",
   "main": "desktop/main.js",
   "author": "Quizzle",
